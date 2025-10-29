@@ -1,8 +1,8 @@
-# Knowledge Graph Construction with Personality Modeling
+# Knowledge Graph Personality Analysis
 
-NLP system for extracting knowledge graphs and predicting personality traits from text using LLM-based techniques.
+By Youssef Abdelmaksod (YoussefAbdelmaksod)
 
----
+A system that extracts knowledge graphs from text and analyzes personality traits using LLMs.
 
 ## 🚀 Quick Start
 

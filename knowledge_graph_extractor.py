@@ -14,9 +14,22 @@ Design Rationale (LLM-Guided):
 import os
 import json
 import re
+import logging
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, asdict
 import google.generativeai as genai
+from cache_utils import cache_api_response
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('kg_extractor.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -107,12 +120,14 @@ class KnowledgeGraphExtractor:
             'exclamation_count': text.count('!')
         }
     
+    @cache_api_response(ttl=3600)  # Cache for 1 hour
     def extract_entities_with_cot(self, text: str) -> List[Entity]:
         """
         Extract entities using chain-of-thought prompting
         
         Chain-of-thought improves accuracy by making the LLM explain its reasoning
         """
+        logger.info("Extracting entities with chain-of-thought prompting")
         prompt = f"""Extract entities from the text using step-by-step reasoning.
 
 TEXT:
@@ -140,9 +155,10 @@ Return ONLY the JSON array, no explanations."""
                 return [Entity(**e) for e in entities_data]
             return []
         except Exception as e:
-            print(f"Warning: Entity extraction failed: {e}")
+            logger.error(f"Entity extraction failed: {str(e)}", exc_info=True)
             return []
     
+    @cache_api_response(ttl=3600)  # Cache for 1 hour
     def extract_relationships_with_fewshot(self, text: str, 
                                            entities: List[Entity]) -> List[Relationship]:
         """
@@ -150,6 +166,7 @@ Return ONLY the JSON array, no explanations."""
         
         Few-shot examples guide the LLM to produce better outputs
         """
+        logger.info("Extracting relationships with few-shot learning")
         if not entities:
             return []
         
@@ -211,9 +228,10 @@ Return ONLY the JSON array."""
                 return valid_rels
             return []
         except Exception as e:
-            print(f"Warning: Relationship extraction failed: {e}")
+            logger.error(f"Relationship extraction failed: {str(e)}", exc_info=True)
             return []
     
+    @cache_api_response(ttl=3600)  # Cache for 1 hour
     def predict_personality(self, text: str, 
                            linguistic_features: Dict[str, Any]) -> PersonalityPrediction:
         """
@@ -221,6 +239,7 @@ Return ONLY the JSON array."""
         
         Uses linguistic features + text analysis
         """
+        logger.info("Predicting personality traits")
         prompt = f"""Analyze this text and predict Big Five personality traits.
 
 TEXT:
@@ -266,7 +285,7 @@ Return ONLY the JSON object."""
             # Fallback
             return PersonalityPrediction(0.5, 0.5, 0.5, 0.5, 0.5, 0.3, ["Parse error"])
         except Exception as e:
-            print(f"Warning: Personality prediction failed: {e}")
+            logger.error(f"Personality prediction failed: {str(e)}", exc_info=True)
             return PersonalityPrediction(0.5, 0.5, 0.5, 0.5, 0.5, 0.3, ["Error"])
     
     def extract_knowledge_graph(self, text: str, doc_id: str = "unknown") -> Dict[str, Any]:
